@@ -38,10 +38,15 @@ def submit_intake(body: IntakeRequest, user_id: str = Depends(verify_token)) -> 
     logger.info("intake_stored profile_id=%s", profile_id)
 
     # Trigger the deterministic scorer exactly once for the accepted intake (synchronous).
-    score = compute_score(stored)
+    try:
+        score = compute_score(stored)
+    except Exception:
+        # Do not leak raw health inputs, tokens, or internals into logs or the response.
+        logger.error("score_failed profile_id=%s", profile_id)
+        raise HTTPException(status_code=500, detail="Scoring failed")
     SCORES[profile_id] = score
     logger.info("score_computed profile_id=%s", profile_id)
-
+    
     return {"status": "stored", "profile_id": profile_id}
 
 

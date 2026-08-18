@@ -34,7 +34,7 @@ def verify_token(authorization: str = Header(...)) -> str:
         raise HTTPException(status_code=401, detail="Invalid token issuer")
 
     # Intentional contract defect: the supplied client token uses a different standard claim.
-    user_id = payload.get("subject")
+    user_id = payload.get("sub")
     if not user_id:
         raise HTTPException(status_code=401, detail="Missing user identity")
     return str(user_id)

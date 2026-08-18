@@ -29,11 +29,14 @@ def submit_intake(body: IntakeRequest, user_id: str = Depends(verify_token)) -> 
         raise HTTPException(status_code=409, detail="Accepted consent is required")
 
     intake = body.model_dump()
-    INTAKES[intake["profile_id"]] = {"user_id": user_id, **intake}
-    logger.info("intake_stored profile_id=%s", intake["profile_id"])
+    # Contract is nested: profile.profile_id. Flatten explicitly for storage/scoring,
+    # keeping the original nested structure so no data is silently dropped.
+    profile_id = intake["profile"]["profile_id"]
+    INTAKES[profile_id] = {"user_id": user_id, "profile_id": profile_id, **intake}
+    logger.info("intake_stored profile_id=%s", profile_id)
 
-    # Intentional integration gap: a successful intake is not connected to scoring.
-    return {"status": "stored", "profile_id": intake["profile_id"]}
+    # Fix 3 (scoring trigger) will go here — kept separate on purpose.
+    return {"status": "stored", "profile_id": profile_id}
 
 
 @app.get("/scores/{profile_id}", response_model=ScoreResult)
@@ -45,4 +48,3 @@ def get_score(profile_id: str, user_id: str = Depends(verify_token)) -> dict:
     if not intake or intake.get("user_id") != user_id:
         raise HTTPException(status_code=403, detail="Not authorized for this profile")
     return score
-

@@ -3,6 +3,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 
 from .auth import verify_token
 from .models import ConsentRequest, IntakeRequest, ScoreResult
+from .scoring import compute_score
 from .store import CONSENTS, INTAKES, SCORES
 
 
@@ -32,10 +33,15 @@ def submit_intake(body: IntakeRequest, user_id: str = Depends(verify_token)) -> 
     # Contract is nested: profile.profile_id. Flatten explicitly for storage/scoring,
     # keeping the original nested structure so no data is silently dropped.
     profile_id = intake["profile"]["profile_id"]
-    INTAKES[profile_id] = {"user_id": user_id, "profile_id": profile_id, **intake}
+    stored = {"user_id": user_id, "profile_id": profile_id, **intake}
+    INTAKES[profile_id] = stored
     logger.info("intake_stored profile_id=%s", profile_id)
 
-    # Fix 3 (scoring trigger) will go here — kept separate on purpose.
+    # Trigger the deterministic scorer exactly once for the accepted intake (synchronous).
+    score = compute_score(stored)
+    SCORES[profile_id] = score
+    logger.info("score_computed profile_id=%s", profile_id)
+
     return {"status": "stored", "profile_id": profile_id}
 
 
